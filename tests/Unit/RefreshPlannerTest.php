@@ -34,19 +34,22 @@ class RefreshPlannerTest extends TestCase
         $this->assertSame([], RefreshPlanner::plan('h', true, [], [$p2s], null, self::NOW));
     }
 
-    public function test_unconfirmed_start_waits_unless_alert(): void
+    public function test_unconfirmed_start_waits_also_for_an_alert(): void
     {
         $p2s = self::token(9, startedAgo: 120);
 
         // Start not confirmed by an update token: wait.
         $this->assertSame([], RefreshPlanner::plan('h', false, [], [$p2s], null, self::NOW));
-        // An alert may try again.
-        $this->assertSame([['action' => 'start', 'id' => 9]], RefreshPlanner::plan('h', true, [], [$p2s], null, self::NOW));
+        // An alert does not start another activity either (it would stack a new one).
+        $this->assertSame([], RefreshPlanner::plan('h', true, [], [$p2s], null, self::NOW));
+        $late = self::token(9, startedAgo: RefreshPlanner::UNCONFIRMED_START_RETRY - 1);
+        $this->assertSame([], RefreshPlanner::plan('h', true, [], [$late], null, self::NOW));
         // Confirmed (an update token came in after the start, activity since ended): start again.
         $this->assertSame([['action' => 'start', 'id' => 9]], RefreshPlanner::plan('h', false, [], [$p2s], self::NOW - 100, self::NOW));
         // Long enough ago: retry.
         $old = self::token(9, startedAgo: RefreshPlanner::UNCONFIRMED_START_RETRY);
         $this->assertSame([['action' => 'start', 'id' => 9]], RefreshPlanner::plan('h', false, [], [$old], null, self::NOW));
+        $this->assertSame([['action' => 'start', 'id' => 9]], RefreshPlanner::plan('h', true, [], [$old], null, self::NOW));
     }
 
     public function test_updates_an_open_activity_instead_of_starting(): void

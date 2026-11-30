@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dashed\DashedMobileApi\LiveActivities;
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Cache;
 use Dashed\DashedMobileApi\Support\ApnsClient;
 use Dashed\DashedMobileApi\Jobs\RefreshLiveActivity;
 
@@ -17,8 +18,6 @@ use Dashed\DashedMobileApi\Jobs\RefreshLiveActivity;
  */
 final class LiveActivities
 {
-    private static bool $loggedInert = false;
-
     public static function register(string $type, LiveActivityDefinition $definition): void
     {
         app(LiveActivityRegistry::class)->register($type, $definition);
@@ -45,15 +44,16 @@ final class LiveActivities
      * or end, whatever fits. With an alert the activity lights up on the lock
      * screen and the alert body becomes the 'melding' line.
      *
-     * Without APNs config this does nothing (one info log line per process).
+     * Without APNs config this does nothing (one info log line per day).
      *
      * @param array{title: string, body: string, sound?: string}|null $alert
      */
     public static function refresh(string $type, ?array $alert = null): void
     {
         if (! self::enabled()) {
-            if (! self::$loggedInert) {
-                self::$loggedInert = true;
+            // The scheduler starts a new process every minute: remember the
+            // log line in the cache, not in a static.
+            if (Cache::add('dashed-mobile-api:live-activities-inert-logged', true, 86400)) {
                 Log::info('Live Activities are inactive: no APNs key configured (dashed-mobile-api.apns).');
             }
 

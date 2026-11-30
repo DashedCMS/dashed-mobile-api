@@ -7,6 +7,11 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Database\Migrations\Migration;
 
 return new class () extends Migration {
+    /**
+     * For databases created by v4.25.0. Sorts before the create migration, so
+     * on a fresh install it finds no table and returns; the create migration
+     * then builds the complete table. Every step is guarded (idempotent).
+     */
     public function up(): void
     {
         if (! Schema::hasTable('dashed__live_activity_tokens')) {
@@ -27,18 +32,21 @@ return new class () extends Migration {
             }
         });
 
-        if (! collect(Schema::getIndexes('dashed__live_activity_tokens'))->contains(fn ($i) => $i['name'] === 'dashed_live_activity_tokens_lookup')) {
-            Schema::table('dashed__live_activity_tokens', function (Blueprint $table): void {
+        $indexes = collect(Schema::getIndexes('dashed__live_activity_tokens'))->pluck('name');
+
+        Schema::table('dashed__live_activity_tokens', function (Blueprint $table) use ($indexes): void {
+            if (! $indexes->contains('dashed_live_activity_tokens_lookup')) {
                 $table->index(['user_id', 'activity_type', 'kind'], 'dashed_live_activity_tokens_lookup');
-            });
-        }
+            }
+            if (! $indexes->contains('dashed_live_activity_tokens_type')) {
+                $table->index('activity_type', 'dashed_live_activity_tokens_type');
+            }
+        });
     }
 
     public function down(): void
     {
-        Schema::table('dashed__live_activity_tokens', function (Blueprint $table): void {
-            $table->dropIndex('dashed_live_activity_tokens_lookup');
-            $table->dropColumn(['device_id', 'dismissed_at']);
-        });
+        // The create migration owns these columns since v4.25.2 (fresh
+        // installs get them there); dropping the table removes them.
     }
 };

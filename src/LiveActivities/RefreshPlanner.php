@@ -22,8 +22,10 @@ final class RefreshPlanner
 
     /**
      * After a start that the app never confirmed with an update token, wait
-     * this long before trying again (unless there is an alert), so a device
-     * that cannot report back does not get a new activity every minute.
+     * this long before trying again, also for an alert: every push-to-start
+     * creates a new activity, so a device that cannot report back (locked
+     * phone, app not running) would otherwise stack activities. An alert in
+     * this window is not lost: its body stays as 'melding' in the next state.
      */
     public const UNCONFIRMED_START_RETRY = 900;
 
@@ -95,7 +97,7 @@ final class RefreshPlanner
                 }
 
                 $confirmed = $lastUpdateTokenAt !== null && $lastUpdateTokenAt >= (int) $startedAt;
-                if (! $confirmed && ! $hasAlert && $since < self::UNCONFIRMED_START_RETRY) {
+                if (! $confirmed && $since < self::UNCONFIRMED_START_RETRY) {
                     continue;
                 }
             }

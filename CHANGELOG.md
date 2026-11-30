@@ -1,5 +1,13 @@
 # Changelog
 
+## v4.25.2 - 2026-11-30
+
+### Fixed
+- Fresh install: `create_dashed_live_activity_tokens_table` now creates `device_id`, `dismissed_at` and the indexes `dashed_live_activity_tokens_lookup` (`user_id, activity_type, kind`) and `dashed_live_activity_tokens_type` itself. The v4.25.1 add-migration sorts before it by name, so on a database that got both at once it found no table and the columns were missing (500 on push-to-start, refresh job failing every minute). The add-migration stays, fully guarded, for databases created by v4.25.0.
+- A push-to-start that the app has not confirmed with an update token is no longer retried within 15 minutes, also not for an alert: every push-to-start creates a new activity, so a locked phone stacked activities. The alert body still shows as `melding` once the activity runs.
+- "Live Activities are inactive" logs at most once per day (cache), not once per process (every scheduler minute).
+- The live-activities endpoints are throttled (`throttle:60,1`).
+
 ## v4.25.1 - 2026-11-30
 
 ### Fixed

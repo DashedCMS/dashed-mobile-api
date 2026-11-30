@@ -39,6 +39,17 @@ ge-discovered.
   `POST /api/v1/app-pages/{key}/open` geeft een éénmalige magic-link (60 s, MFA-guard,
   host-check) die de web-sessie inlogt en doorstuurt naar de admin-pagina. Zie
   `docs/mobile-app/module-app-paginas.md` in de repo-root voor de gids.
+- **Live Activities (iOS)** — de server start, ververst en beëindigt een Live Activity via
+  APNs (push-to-start, iOS 17.2+). Het project registreert een type met
+  `LiveActivities::register('productie', new MijnDefinitie())` (interface
+  `LiveActivityDefinition`: `attributesType()`, `attributes()`, `recipients()`, `state($user)`;
+  `state` null = beëindigen) en roept `LiveActivities::refresh('productie', $alert = null)` aan
+  bij een wijziging. Met een alert (`['title' => …, 'body' => …]`) licht de activity op en wordt
+  de body de regel `melding`. De app meldt tokens via `POST api/v1/live-activities/push-to-start-token`,
+  `POST api/v1/live-activities/token`, `POST api/v1/live-activities/ended` en
+  `DELETE api/v1/live-activities/{type}`. Config onder `dashed-mobile-api.apns`
+  (`DASHED_APNS_KEY_ID`, `DASHED_APNS_TEAM_ID`, `DASHED_APNS_KEY_PATH` naar de .p8,
+  `DASHED_APNS_BUNDLE_ID`); zonder sleutel gaat er niets uit (één logregel).
 
 ## Conventies
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## v4.25.0 - 2026-11-30
+
+### Added
+- Server-driven iOS Live Activities over APNs: `LiveActivities::register()` / `refresh()`, interface `LiveActivityDefinition`, queued job `RefreshLiveActivity` (start via push-to-start, update, end after quiet, replace before the 8-hour limit, remove tokens APNs rejects).
+- Endpoints `POST api/v1/live-activities/push-to-start-token`, `POST api/v1/live-activities/token`, `POST api/v1/live-activities/ended`, `DELETE api/v1/live-activities/{activity_type}` and table `dashed__live_activity_tokens`.
+- `ApnsClient` (HTTP/2, ES256 provider token) with config `dashed-mobile-api.apns` (`DASHED_APNS_KEY_ID`, `DASHED_APNS_TEAM_ID`, `DASHED_APNS_KEY_PATH`, `DASHED_APNS_BUNDLE_ID`). Without a key everything stays inert.
+
 ## v4.24.0 - 2026-11-25
 
 ### Added

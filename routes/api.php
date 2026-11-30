@@ -18,6 +18,7 @@ use Dashed\DashedMobileApi\Http\Controllers\Api\V1\NotificationInboxController;
 use Dashed\DashedMobileApi\Http\Controllers\Api\V1\EasUpdateWebhookController;
 use Dashed\DashedMobileApi\Http\Controllers\Api\V1\NotificationPreferenceController;
 use Dashed\DashedMobileApi\Http\Controllers\Api\V1\QuietHoursController;
+use Dashed\DashedMobileApi\Http\Controllers\Api\V1\LiveActivityController;
 
 Route::prefix('api/v1')->group(function (): void {
     Route::post('auth/token', [AuthController::class, 'token'])->middleware('throttle:10,1');
@@ -82,5 +83,11 @@ Route::prefix('api/v1')->group(function (): void {
         Route::get('notifications', [NotificationInboxController::class, 'index']);
         Route::post('notifications/read-all', [NotificationInboxController::class, 'readAll']);
         Route::post('notifications/{id}/read', [NotificationInboxController::class, 'read'])->whereNumber('id');
+
+        // iOS Live Activities: push-to-start and update tokens from the app.
+        Route::post('live-activities/push-to-start-token', [LiveActivityController::class, 'pushToStartToken'])->name('dashed-mobile-api.live-activities.push-to-start-token');
+        Route::post('live-activities/token', [LiveActivityController::class, 'token'])->name('dashed-mobile-api.live-activities.token');
+        Route::post('live-activities/ended', [LiveActivityController::class, 'ended'])->name('dashed-mobile-api.live-activities.ended');
+        Route::delete('live-activities/{activityType}', [LiveActivityController::class, 'destroy'])->name('dashed-mobile-api.live-activities.destroy');
     });
 });

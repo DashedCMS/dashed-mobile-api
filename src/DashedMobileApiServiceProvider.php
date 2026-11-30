@@ -32,6 +32,7 @@ class DashedMobileApiServiceProvider extends PackageServiceProvider
                 'ensure_site_id_on_user_notification_preferences_table',
                 'create_mobile_notifications_table',
                 'create_user_quiet_hours_table',
+                'create_dashed_live_activity_tokens_table',
             ])
             ->hasCommands([DispatchDigestPushCommand::class])
             ->runsMigrations();
@@ -40,6 +41,7 @@ class DashedMobileApiServiceProvider extends PackageServiceProvider
     public function packageRegistered(): void
     {
         $this->app->singleton(MobileApiRegistry::class);
+        $this->app->singleton(LiveActivities\LiveActivityRegistry::class);
     }
 
     public function bootingPackage(): void

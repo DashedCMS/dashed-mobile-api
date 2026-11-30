@@ -31,4 +31,14 @@ return [
         'secret' => env('EAS_WEBHOOK_SECRET'),
         'branch' => env('EAS_WEBHOOK_BRANCH', 'production'),
     ],
+
+    // APNs for iOS Live Activities (push-to-start, update, end). Without a key
+    // id and a readable .p8 key file everything stays inert: tokens are still
+    // stored, but no push goes out.
+    'apns' => [
+        'key_id' => env('DASHED_APNS_KEY_ID'),
+        'team_id' => env('DASHED_APNS_TEAM_ID', '94WKTNHDJB'),
+        'key_path' => env('DASHED_APNS_KEY_PATH'),
+        'bundle_id' => env('DASHED_APNS_BUNDLE_ID', 'nl.dashed.app'),
+    ],
 ];

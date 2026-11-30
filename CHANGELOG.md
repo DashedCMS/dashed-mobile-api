@@ -1,5 +1,15 @@
 # Changelog
 
+## v4.25.1 - 2026-11-30
+
+### Fixed
+- Live Activity removed by the user (device reports `ended`, or APNs 410 on an update) is no longer started again every refresh: new column `dismissed_at`; only an alert may restart it until the state has been null once.
+- Push-to-start tokens are per device, no longer one per user: a second iPhone no longer replaces the first. Optional `device_id` lets a new token replace only that device's previous one. Start goes to every push-to-start token.
+- Token endpoints only write and delete the signed-in user's own rows; a token registered to another account is refused with 422 (no silent takeover). Writes run in a transaction.
+- `end` pushes always carry a `content-state` (last sent state, else the current one, else the empty contract state).
+- APNs connection errors no longer log the full device token (`ApnsClient::redact()`); payload encoding uses `JSON_THROW_ON_ERROR`.
+- Migration `add_device_id_and_dismissed_at_to_dashed_live_activity_tokens` (also adds index `user_id, activity_type, kind`).
+
 ## v4.25.0 - 2026-11-30
 
 ### Added

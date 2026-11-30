@@ -44,9 +44,11 @@ final class RefreshPlanner
      * @param array<int, array<string, mixed>> $openUpdateTokens Update tokens not ended yet.
      * @param array<int, array<string, mixed>> $pushToStartTokens
      * @param int|null $lastUpdateTokenAt When the newest update token (ended or not) was registered.
+     * @param bool $dismissed The device ended an activity itself since the state was last empty:
+     *                        only an alert may start a new one.
      * @return array<int, array{action: string, id: int}>
      */
-    public static function plan(?string $stateHash, bool $hasAlert, array $openUpdateTokens, array $pushToStartTokens, ?int $lastUpdateTokenAt, int $now): array
+    public static function plan(?string $stateHash, bool $hasAlert, array $openUpdateTokens, array $pushToStartTokens, ?int $lastUpdateTokenAt, int $now, bool $dismissed = false): array
     {
         $actions = [];
 
@@ -75,6 +77,10 @@ final class RefreshPlanner
                 }
             }
 
+            return $actions;
+        }
+
+        if ($dismissed && ! $hasAlert) {
             return $actions;
         }
 

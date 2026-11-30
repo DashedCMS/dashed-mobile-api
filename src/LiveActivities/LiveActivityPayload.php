@@ -57,24 +57,41 @@ final class LiveActivityPayload
     }
 
     /**
-     * @param array<string, mixed>|null $state Final state shown until dismissal;
-     *                                         null keeps what the device shows.
+     * iOS needs a decodable content-state on every end push. Without a known
+     * state, the empty 'productie' state from the shared contract is sent.
+     *
+     * @param array<string, mixed>|null $state Final state shown until dismissal.
      * @return array<string, mixed>
      */
     public static function end(?array $state, int $now): array
     {
-        $aps = [
+        return ['aps' => [
             'timestamp' => $now,
             'event' => 'end',
+            'content-state' => (object) ($state ?? self::emptyState($now)),
+            'dismissal-date' => $now + self::DISMISS_AFTER,
+        ]];
+    }
+
+    /**
+     * Minimal valid content-state (all keys of the 'productie' contract).
+     *
+     * @return array<string, mixed>
+     */
+    public static function emptyState(int $now): array
+    {
+        return [
+            'printen' => 0,
+            'klaar' => 0,
+            'storing' => 0,
+            'eersteKlaarOm' => null,
+            'eersteKlaarPrinter' => null,
+            'omzetVandaag' => '',
+            'bestellingenVandaag' => 0,
+            'teVerzenden' => 0,
+            'melding' => null,
+            'bijgewerkt' => $now,
         ];
-
-        if ($state !== null) {
-            $aps['content-state'] = (object) $state;
-        }
-
-        $aps['dismissal-date'] = $now + self::DISMISS_AFTER;
-
-        return ['aps' => $aps];
     }
 
     /** Priority 10 (immediate) with an alert, otherwise 5 (power-friendly). */

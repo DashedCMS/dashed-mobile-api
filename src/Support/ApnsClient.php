@@ -51,6 +51,8 @@ class ApnsClient
         $host = $environment === 'production' ? self::HOST_PRODUCTION : self::HOST_SANDBOX;
 
         try {
+            $body = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+
             $response = Http::withOptions(['version' => 2.0])
                 ->withHeaders([
                     'authorization' => 'bearer ' . $this->providerToken(),
@@ -59,10 +61,11 @@ class ApnsClient
                     'apns-priority' => (string) $priority,
                 ])
                 ->timeout(10)
-                ->withBody((string) json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), 'application/json')
+                ->withBody($body, 'application/json')
                 ->post($host . '/3/device/' . $token);
         } catch (Throwable $e) {
-            Log::warning('APNs request failed', ['token' => self::mask($token), 'error' => $e->getMessage()]);
+            // Exception messages contain the request URL, so the full token.
+            Log::warning('APNs request failed', ['token' => self::mask($token), 'error' => self::redact($e->getMessage(), $token)]);
 
             return new ApnsResult(0, 'ConnectionFailed');
         }
@@ -104,7 +107,13 @@ class ApnsClient
     /** Last characters only, enough to tell tokens apart in a log. */
     public static function mask(string $token): string
     {
-        return '…' . substr($token, -8);
+        return '…' . substr($token, -6);
+    }
+
+    /** Replace the token (any case) in a message with its masked form. */
+    public static function redact(string $message, string $token): string
+    {
+        return $token === '' ? $message : str_ireplace($token, self::mask($token), $message);
     }
 
     private static function cacheKey(): string

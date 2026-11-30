@@ -33,6 +33,7 @@ class DashedMobileApiServiceProvider extends PackageServiceProvider
                 'create_mobile_notifications_table',
                 'create_user_quiet_hours_table',
                 'create_dashed_live_activity_tokens_table',
+                'add_device_id_and_dismissed_at_to_dashed_live_activity_tokens',
             ])
             ->hasCommands([DispatchDigestPushCommand::class])
             ->runsMigrations();

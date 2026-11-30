@@ -79,10 +79,12 @@ class RefreshLiveActivity implements ShouldQueue, ShouldBeUniqueUntilProcessing
 
     private function refresh(ApnsClient $apns, LiveActivityDefinition $definition): void
     {
-        // Ended activities are only needed shortly (start confirmation).
+        // Ended activities are only needed shortly (start confirmation);
+        // dismissed ones stay until the state has been empty once.
         LiveActivityToken::where('activity_type', $this->type)
             ->where('kind', LiveActivityToken::KIND_UPDATE)
             ->whereNotNull('ended_at')
+            ->whereNull('dismissed_at')
             ->where('ended_at', '<', now()->subDay())
             ->delete();
 
@@ -134,6 +136,13 @@ class RefreshLiveActivity implements ShouldQueue, ShouldBeUniqueUntilProcessing
         ];
 
         $updateTokens = $tokens->where('kind', LiveActivityToken::KIND_UPDATE);
+
+        // Nothing to show: a dismissal has done its job, the next real start
+        // may happen again without an alert.
+        if ($state === null && $updateTokens->whereNotNull('dismissed_at')->isNotEmpty()) {
+            LiveActivityToken::whereIn('id', $updateTokens->whereNotNull('dismissed_at')->pluck('id'))->update(['dismissed_at' => null]);
+        }
+
         $lastUpdateTokenAt = $updateTokens->max(fn (LiveActivityToken $t): ?int => $t->created_at?->getTimestamp());
 
         $plan = RefreshPlanner::plan(
@@ -143,6 +152,7 @@ class RefreshLiveActivity implements ShouldQueue, ShouldBeUniqueUntilProcessing
             $tokens->where('kind', LiveActivityToken::KIND_PUSH_TO_START)->map($snapshot)->values()->all(),
             $lastUpdateTokenAt,
             $now,
+            $state !== null && $updateTokens->whereNotNull('dismissed_at')->isNotEmpty(),
         );
 
         $lastStateKey = 'dashed-mobile-api:live-activity-state:' . $this->type . ':' . $userId;
@@ -153,7 +163,7 @@ class RefreshLiveActivity implements ShouldQueue, ShouldBeUniqueUntilProcessing
             $token = $byId->get($step['id']);
 
             [$payload, $priority] = match ($step['action']) {
-                RefreshPlanner::END => [LiveActivityPayload::end($state ?? Cache::get($lastStateKey), $now), 5],
+                RefreshPlanner::END => [LiveActivityPayload::end(Cache::get($lastStateKey) ?? $state, $now), 5],
                 RefreshPlanner::UPDATE => [LiveActivityPayload::update($state, $this->alert, $now), LiveActivityPayload::priority($this->alert)],
                 RefreshPlanner::START => [LiveActivityPayload::start(
                     $definition->attributesType(),
@@ -167,7 +177,14 @@ class RefreshLiveActivity implements ShouldQueue, ShouldBeUniqueUntilProcessing
             $result = $apns->send($token->token, $token->environment, $payload, $priority);
 
             if ($result->tokenInvalid()) {
-                $token->delete();
+                // An update token that died while there is still something to
+                // show: the user removed the activity. Remember that instead
+                // of starting it again on the next refresh.
+                if ($step['action'] === RefreshPlanner::UPDATE) {
+                    $token->update(['ended_at' => now(), 'dismissed_at' => now()]);
+                } else {
+                    $token->delete();
+                }
 
                 continue;
             }

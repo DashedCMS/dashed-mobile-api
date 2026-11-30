@@ -29,6 +29,7 @@ class LiveActivityToken extends Model
         'started_at' => 'datetime',
         'last_pushed_at' => 'datetime',
         'ended_at' => 'datetime',
+        'dismissed_at' => 'datetime',
     ];
 
     public function user(): BelongsTo

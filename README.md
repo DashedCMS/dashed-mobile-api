@@ -50,6 +50,10 @@ ge-discovered.
   `DELETE api/v1/live-activities/{type}`. Config onder `dashed-mobile-api.apns`
   (`DASHED_APNS_KEY_ID`, `DASHED_APNS_TEAM_ID`, `DASHED_APNS_KEY_PATH` naar de .p8,
   `DASHED_APNS_BUNDLE_ID`); zonder sleutel gaat er niets uit (één logregel).
+  Een push-to-start-token geldt per toestel (optioneel `device_id` meesturen, dan vervangt een
+  nieuw token alleen dat van hetzelfde toestel). Een token van een ander account wordt geweigerd
+  (422): de app verwijdert zijn tokens bij uitloggen. Haalt de gebruiker de activity zelf weg,
+  dan start de server hem zonder alert pas weer nadat de state een keer leeg (null) is geweest.
 
 ## Conventies
 

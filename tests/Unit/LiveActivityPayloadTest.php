@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Dashed\DashedMobileApi\Tests\Unit;
 
 use PHPUnit\Framework\TestCase;
+use Dashed\DashedMobileApi\Support\ApnsClient;
 use Dashed\DashedMobileApi\Support\ApnsResult;
 use Dashed\DashedMobileApi\LiveActivities\LiveActivityPayload;
 
@@ -56,8 +57,15 @@ class LiveActivityPayloadTest extends TestCase
         $this->assertSame(self::STATE, $end['aps']['content-state']);
         $this->assertArrayNotHasKey('alert', $end['aps']);
 
+        // Without a known state iOS still gets a decodable, empty state.
         $bare = self::json(LiveActivityPayload::end(null, self::NOW));
-        $this->assertArrayNotHasKey('content-state', $bare['aps']);
+        $this->assertSame([
+            'printen' => 0, 'klaar' => 0, 'storing' => 0,
+            'eersteKlaarOm' => null, 'eersteKlaarPrinter' => null,
+            'omzetVandaag' => '', 'bestellingenVandaag' => 0, 'teVerzenden' => 0,
+            'melding' => null, 'bijgewerkt' => self::NOW,
+        ], $bare['aps']['content-state']);
+        $this->assertSame(array_keys(self::STATE), array_keys($bare['aps']['content-state']));
     }
 
     public function test_empty_attributes_encode_as_object(): void
@@ -84,6 +92,18 @@ class LiveActivityPayloadTest extends TestCase
         $this->assertFalse((new ApnsResult(400, 'PayloadTooLarge'))->tokenInvalid());
         $this->assertFalse((new ApnsResult(403, 'ExpiredProviderToken'))->tokenInvalid());
         $this->assertFalse((new ApnsResult(0, 'ConnectionFailed'))->tokenInvalid());
+    }
+
+    public function test_log_redaction_hides_the_full_token(): void
+    {
+        $token = str_repeat('ab', 40) . 'C0FFEE';
+        $message = 'cURL error 28: timed out for https://api.push.apple.com/3/device/' . strtolower($token);
+
+        $redacted = ApnsClient::redact($message, $token);
+
+        $this->assertStringNotContainsString(strtolower($token), $redacted);
+        $this->assertStringContainsString('/3/device/…', $redacted);
+        $this->assertSame('…C0FFEE', ApnsClient::mask($token));
     }
 
     /** @return array<string, mixed> */

@@ -90,6 +90,30 @@ class RefreshPlannerTest extends TestCase
         );
     }
 
+    public function test_dismissed_activity_only_restarts_with_an_alert(): void
+    {
+        $p2s = self::token(9, startedAgo: 3600);
+
+        $this->assertSame([], RefreshPlanner::plan('h', false, [], [$p2s], self::NOW - 3000, self::NOW, dismissed: true));
+        $this->assertSame([['action' => 'start', 'id' => 9]], RefreshPlanner::plan('h', true, [], [$p2s], self::NOW - 3000, self::NOW, dismissed: true));
+        // Once dismissed is cleared (state was empty), a normal start is back.
+        $this->assertSame([['action' => 'start', 'id' => 9]], RefreshPlanner::plan('h', false, [], [$p2s], self::NOW - 3000, self::NOW, dismissed: false));
+    }
+
+    public function test_dismissal_does_not_block_updates_of_another_open_activity(): void
+    {
+        $open = self::token(1, startedAgo: 600, pushedAgo: 120, hash: 'old');
+
+        $this->assertSame([['action' => 'update', 'id' => 1]], RefreshPlanner::plan('new', false, [$open], [], null, self::NOW, dismissed: true));
+    }
+
+    public function test_starts_on_every_push_to_start_token(): void
+    {
+        $plan = RefreshPlanner::plan('h', false, [], [self::token(8), self::token(9)], null, self::NOW);
+
+        $this->assertSame([['action' => 'start', 'id' => 8], ['action' => 'start', 'id' => 9]], $plan);
+    }
+
     /** @return array<string, mixed> */
     private static function token(int $id, ?int $startedAgo = null, ?int $pushedAgo = null, ?string $hash = null): array
     {

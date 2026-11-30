@@ -21,9 +21,9 @@ class ExpoPushService
      *
      * @param array<string, mixed> $data
      */
-    public function notifyAbility(string $ability, string $title, string $body, array $data = [], string $sound = 'default', ?string $channelId = null, ?string $imageUrl = null, ?string $notificationType = null, ?string $orderOrigin = null, ?string $siteId = null, ?string $categoryId = null): void
+    public function notifyAbility(string $ability, string $title, string $body, array $data = [], string $sound = 'default', ?string $channelId = null, ?string $imageUrl = null, ?string $notificationType = null, ?string $orderOrigin = null, ?string $siteId = null, ?string $categoryId = null, bool $mutableContent = false): void
     {
-        $this->notify(DeviceToken::with('user')->get(), $ability, $title, $body, $data, $sound, $channelId, $imageUrl, $notificationType, $orderOrigin, $siteId, $categoryId);
+        $this->notify(DeviceToken::with('user')->get(), $ability, $title, $body, $data, $sound, $channelId, $imageUrl, $notificationType, $orderOrigin, $siteId, $categoryId, $mutableContent);
     }
 
     /**
@@ -35,20 +35,20 @@ class ExpoPushService
      * @param array<int, int> $userIds
      * @param array<string, mixed> $data
      */
-    public function notifyUsers(array $userIds, string $title, string $body, array $data = [], string $sound = 'default', ?string $channelId = null, ?string $imageUrl = null, ?string $notificationType = null, ?string $orderOrigin = null, ?string $siteId = null, ?string $categoryId = null, ?string $ability = null): void
+    public function notifyUsers(array $userIds, string $title, string $body, array $data = [], string $sound = 'default', ?string $channelId = null, ?string $imageUrl = null, ?string $notificationType = null, ?string $orderOrigin = null, ?string $siteId = null, ?string $categoryId = null, ?string $ability = null, bool $mutableContent = false): void
     {
         if ($userIds === []) {
             return;
         }
 
-        $this->notify(DeviceToken::with('user')->whereIn('user_id', $userIds)->get(), $ability, $title, $body, $data, $sound, $channelId, $imageUrl, $notificationType, $orderOrigin, $siteId, $categoryId);
+        $this->notify(DeviceToken::with('user')->whereIn('user_id', $userIds)->get(), $ability, $title, $body, $data, $sound, $channelId, $imageUrl, $notificationType, $orderOrigin, $siteId, $categoryId, $mutableContent);
     }
 
     /**
      * @param \Illuminate\Support\Collection<int, DeviceToken> $devices
      * @param array<string, mixed> $data
      */
-    private function notify($devices, ?string $ability, string $title, string $body, array $data, string $sound, ?string $channelId, ?string $imageUrl, ?string $notificationType, ?string $orderOrigin, ?string $siteId, ?string $categoryId): void
+    private function notify($devices, ?string $ability, string $title, string $body, array $data, string $sound, ?string $channelId, ?string $imageUrl, ?string $notificationType, ?string $orderOrigin, ?string $siteId, ?string $categoryId, bool $mutableContent = false): void
     {
         $preferences = $notificationType !== null ? app(NotificationPreferences::class) : null;
         $origins = $orderOrigin !== null ? app(OrderOriginPreferences::class) : null;
@@ -66,7 +66,7 @@ class ExpoPushService
 
         $tokens = $this->activeTokens($candidates);
 
-        $this->sendToTokens($tokens, $title, $body, $data, $sound, $channelId, $imageUrl, $categoryId);
+        $this->sendToTokens($tokens, $title, $body, $data, $sound, $channelId, $imageUrl, $categoryId, $mutableContent);
     }
 
     /**
@@ -100,8 +100,10 @@ class ExpoPushService
      * @param array<string, mixed> $data
      * @param string $sound iOS-geluidsbestand (bv. 'order.wav') of 'default'
      * @param string|null $channelId Android-notificatiekanaal (bepaalt daar het geluid)
+     * @param bool $mutableContent iOS: laat de notification service extension van de app de melding aanpassen
+     *                             (bv. een foto uit data.image_url laden); Expo zet dan mutable-content: 1
      */
-    public function sendToTokens(array $tokens, string $title, string $body, array $data = [], string $sound = 'default', ?string $channelId = null, ?string $imageUrl = null, ?string $categoryId = null): void
+    public function sendToTokens(array $tokens, string $title, string $body, array $data = [], string $sound = 'default', ?string $channelId = null, ?string $imageUrl = null, ?string $categoryId = null, bool $mutableContent = false): void
     {
         $valid = array_values(array_filter(
             $tokens,
@@ -112,7 +114,7 @@ class ExpoPushService
             return;
         }
 
-        $messages = array_map(static function (string $token) use ($title, $body, $data, $sound, $channelId, $imageUrl, $categoryId): array {
+        $messages = array_map(static function (string $token) use ($title, $body, $data, $sound, $channelId, $imageUrl, $categoryId, $mutableContent): array {
             $message = [
                 'to' => $token,
                 'title' => $title,
@@ -124,9 +126,13 @@ class ExpoPushService
                 $message['channelId'] = $channelId;
             }
             if ($imageUrl !== null) {
-                // Toont het sitelogo bij de notificatie (Android direct; iOS via
-                // de notification service extension van expo-notifications).
+                // Toont een afbeelding bij de notificatie (standaard het sitelogo,
+                // of wat PushNotification::image() zette). Android direct; iOS via
+                // de notification service extension van de app.
                 $message['richContent'] = ['image' => $imageUrl];
+            }
+            if ($mutableContent) {
+                $message['mutableContent'] = true;
             }
             if ($categoryId !== null) {
                 // De OS-notificatiecategorie die de actie-knoppen aanstuurt

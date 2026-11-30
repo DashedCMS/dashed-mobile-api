@@ -49,6 +49,11 @@ class PushNotification
     private ?string $site = null;
     private ?string $category = null;
 
+    /** Afbeelding bij de push (richContent.image); null = het sitelogo. */
+    private ?string $image = null;
+
+    private bool $mutableContent = false;
+
     /** @var array<int, string> */
     private array $tokens = [];
 
@@ -196,6 +201,30 @@ class PushNotification
         return $this;
     }
 
+    /**
+     * Eigen afbeelding bij de push in plaats van het sitelogo: Expo
+     * `richContent.image` (Android toont hem direct, iOS via de notification
+     * service extension). Moet een https-URL zonder login zijn.
+     */
+    public function image(?string $url): self
+    {
+        $this->image = $url !== null && trim($url) !== '' ? $url : null;
+
+        return $this;
+    }
+
+    /**
+     * iOS `mutable-content: 1` (Expo `mutableContent`): de notification service
+     * extension van de app mag de melding aanpassen voor hij getoond wordt,
+     * bv. de foto uit `data.image_url` downloaden en als bijlage tonen.
+     */
+    public function mutableContent(bool $mutableContent = true): self
+    {
+        $this->mutableContent = $mutableContent;
+
+        return $this;
+    }
+
     public function send(): void
     {
         [$iosSound, $channelId] = self::SOUNDS[$this->sound] ?? self::SOUNDS['default'];
@@ -230,13 +259,13 @@ class PushNotification
         $body = $heading !== ''
             ? ($this->body !== '' ? "{$heading} — {$this->body}" : $heading)
             : $this->body;
-        $imageUrl = $branding['logo_url'];
+        $imageUrl = $this->image ?? $branding['logo_url'];
 
         if ($this->userIds !== null) {
             $ability = $this->abilityExplicit ? $this->ability : null;
             $this->persistFor($this->userIds, $ability, $heading !== '' ? $heading : $title, $this->body, $data);
 
-            $this->push->notifyUsers($this->userIds, $title, $body, $data, $iosSound, $channelId, $imageUrl, $this->type, $this->orderOrigin, $this->site, $this->category, $ability);
+            $this->push->notifyUsers($this->userIds, $title, $body, $data, $iosSound, $channelId, $imageUrl, $this->type, $this->orderOrigin, $this->site, $this->category, $ability, $this->mutableContent);
 
             return;
         }
@@ -247,7 +276,7 @@ class PushNotification
             // melding kan tonen los van de vluchtige OS-push.
             $this->persistFor(null, $this->ability, $heading !== '' ? $heading : $title, $this->body, $data);
 
-            $this->push->notifyAbility($this->ability, $title, $body, $data, $iosSound, $channelId, $imageUrl, $this->type, $this->orderOrigin, $this->site, $this->category);
+            $this->push->notifyAbility($this->ability, $title, $body, $data, $iosSound, $channelId, $imageUrl, $this->type, $this->orderOrigin, $this->site, $this->category, $this->mutableContent);
 
             return;
         }
@@ -255,7 +284,7 @@ class PushNotification
         if ($this->tokens !== []) {
             // Pure token-sends hebben geen vaste user→type-relatie (kunnen
             // anonieme of mixed-user tokens zijn) en worden niet gepersisteerd.
-            $this->push->sendToTokens($this->tokens, $title, $body, $data, $iosSound, $channelId, $imageUrl, $this->category);
+            $this->push->sendToTokens($this->tokens, $title, $body, $data, $iosSound, $channelId, $imageUrl, $this->category, $this->mutableContent);
         }
     }
 

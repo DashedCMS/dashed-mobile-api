@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- `PushNotification::image(?string $url)`: own image for a push instead of the site logo (Expo `richContent.image`; Android shows it directly, iOS through the app's notification service extension).
+- `PushNotification::mutableContent(bool = true)`: sends Expo `mutableContent: true` (iOS `mutable-content: 1`) so the notification service extension can load an image from `data.image_url`.
+- `ExpoPushService::sendToTokens()`, `notifyAbility()` and `notifyUsers()` take a trailing `bool $mutableContent = false`; existing calls are unchanged.
+
 ## v4.25.2 - 2026-11-30
 
 ### Fixed

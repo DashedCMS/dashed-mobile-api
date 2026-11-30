@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v4.26.0 - 2026-11-30
 
 ### Added
 - `PushNotification::image(?string $url)`: own image for a push instead of the site logo (Expo `richContent.image`; Android shows it directly, iOS through the app's notification service extension).
